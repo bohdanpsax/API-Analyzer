@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Http;
 class AnthropicService
 {
     private ?string $apiKey;
-    private string $model = 'claude-sonnet-4-20250514';
+    private string $model = 'claude-sonnet-4-5';
 
     public function __construct()
     {
@@ -16,11 +16,13 @@ class AnthropicService
 
     public function analyze(string $docsJson): array
     {
+        $truncated = mb_substr($docsJson, 0, 30000);
+
         $prompt = <<<PROMPT
 You are an API documentation expert. Analyze this Postman collection and score it across 8 pillars.
 
-POSTMAN COLLECTION:
-{$docsJson}
+POSTMAN COLLECTION (truncated for analysis):
+{$truncated}
 
 Score each pillar from 0 to 10 and list specific issues found.
 
@@ -53,21 +55,42 @@ PROMPT;
             ],
         ]);
 
-        $text = $response->json('content.0.text');
-        $clean = preg_replace('/```json|```/', '', $text);
+        if ($response->failed()) {
+            throw new \RuntimeException(
+                'Anthropic API error: ' . $response->status() . ' ' . $response->body()
+            );
+        }
 
-        return json_decode(trim($clean), true);
+        $text = $response->json('content.0.text');
+
+        if (empty($text)) {
+            throw new \RuntimeException(
+                'Empty response from Anthropic API: ' . $response->body()
+            );
+        }
+
+        $clean = preg_replace('/```json\s*|```\s*/', '', $text);
+        $decoded = json_decode(trim($clean), true);
+
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            throw new \RuntimeException(
+                'Failed to parse Anthropic response as JSON: ' . json_last_error_msg() . ' | Raw: ' . substr($clean, 0, 500)
+            );
+        }
+
+        return $decoded;
     }
 
     public function rewrite(string $docsJson, array $scores): string
     {
         $scoresJson = json_encode($scores, JSON_PRETTY_PRINT);
+        $truncated = mb_substr($docsJson, 0, 20000);
 
         $prompt = <<<PROMPT
 You are an API documentation expert. Based on the score report below, rewrite and improve this Postman collection.
 
-ORIGINAL COLLECTION:
-{$docsJson}
+ORIGINAL COLLECTION (truncated):
+{$truncated}
 
 SCORE REPORT:
 {$scoresJson}
@@ -89,13 +112,26 @@ PROMPT;
             'content-type' => 'application/json',
         ])->timeout(120)->post('https://api.anthropic.com/v1/messages', [
             'model' => $this->model,
-            'max_tokens' => 8000,
+            'max_tokens' => 4000,
             'messages' => [
                 ['role' => 'user', 'content' => $prompt]
             ],
         ]);
 
+        if ($response->failed()) {
+            throw new \RuntimeException(
+                'Anthropic API error: ' . $response->status() . ' ' . $response->body()
+            );
+        }
+
         $text = $response->json('content.0.text');
-        return preg_replace('/```json|```/', '', $text);
+
+        if (empty($text)) {
+            throw new \RuntimeException(
+                'Empty response from Anthropic API: ' . $response->body()
+            );
+        }
+
+        return preg_replace('/```json\s*|```\s*/', '', $text);
     }
 }

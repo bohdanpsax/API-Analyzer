@@ -22,27 +22,27 @@
                         style="display: none"
                         @change="onFileChange"
                     />
-                    <div v-if="!file">
+                    <div v-if="!form.file">
                         <div class="upload-icon">📂</div>
                         <p>Drop your Postman JSON here or click to browse</p>
                         <span class="hint">Supports Postman Collection v2.1</span>
                     </div>
                     <div v-else class="file-selected">
                         <div class="upload-icon">✅</div>
-                        <p>{{ file.name }}</p>
-                        <span class="hint">{{ (file.size / 1024).toFixed(1) }} KB</span>
+                        <p>{{ form.file.name }}</p>
+                        <span class="hint">{{ (form.file.size / 1024).toFixed(1) }} KB</span>
                     </div>
                 </div>
 
-                <div v-if="errors.file" class="error">{{ errors.file }}</div>
-                <div v-if="errors.error" class="error">{{ errors.error }}</div>
+                <div v-if="form.errors.file" class="error">{{ form.errors.file }}</div>
+                <div v-if="form.errors.error" class="error">{{ form.errors.error }}</div>
 
                 <button
                     type="submit"
                     class="btn-primary"
-                    :disabled="!file || loading"
+                    :disabled="!form.file || form.processing"
                 >
-                    <span v-if="loading">⏳ Analyzing with Claude...</span>
+                    <span v-if="form.processing">⏳ Analyzing with Claude...</span>
                     <span v-else>🚀 Run 8-Pillar Analysis</span>
                 </button>
             </form>
@@ -59,12 +59,13 @@
 
 <script setup>
 import { ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 
-const file = ref(null);
 const dragging = ref(false);
-const loading = ref(false);
-const errors = ref({});
+
+const form = useForm({
+    file: null,
+});
 
 const pillars = [
     { icon: '🏷️', name: 'Naming' },
@@ -78,36 +79,21 @@ const pillars = [
 ];
 
 function onFileChange(e) {
-    file.value = e.target.files[0];
-    errors.value = {};
+    form.file = e.target.files[0];
 }
 
 function onDrop(e) {
     dragging.value = false;
     const dropped = e.dataTransfer.files[0];
     if (dropped && dropped.name.endsWith('.json')) {
-        file.value = dropped;
-        errors.value = {};
+        form.file = dropped;
     }
 }
 
 function submit() {
-    if (!file.value) return;
-    loading.value = true;
-    errors.value = {};
-
-    const form = new FormData();
-    form.append('file', file.value);
-
-    router.post('/analyze', form, {
+    if (!form.file) return;
+    form.post('/analyze', {
         forceFormData: true,
-        onError: (e) => {
-            errors.value = e;
-            loading.value = false;
-        },
-        onFinish: () => {
-            loading.value = false;
-        },
     });
 }
 </script>

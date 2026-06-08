@@ -13,26 +13,30 @@ class RewriterController extends Controller
     ) {}
 
     public function rewrite(Report $report)
-    {
-        $report->update(['status' => 'rewriting']);
+{
+    \Log::info('Rewrite called', ['id' => $report->id]);
+    $report->update(['status' => 'rewriting']);
 
-        try {
-            $rewritten = $this->anthropic->rewrite(
-                $report->raw_docs,
-                $report->scores
-            );
+    try {
+        \Log::info('Calling Claude for rewrite...');
+        $rewritten = $this->anthropic->rewrite(
+            $report->raw_docs,
+            $report->scores
+        );
+        \Log::info('Rewrite done');
 
-            $report->update([
-                'rewritten_docs' => $rewritten,
-                'status'         => 'rewritten',
-            ]);
-        } catch (\Exception $e) {
-            $report->update(['status' => 'analyzed']);
-            return back()->withErrors(['error' => $e->getMessage()]);
-        }
-
-        return redirect()->route('rewriter.show', $report->id);
+        $report->update([
+            'rewritten_docs' => $rewritten,
+            'status'         => 'rewritten',
+        ]);
+    } catch (\Exception $e) {
+        \Log::error('Rewrite error', ['message' => $e->getMessage()]);
+        $report->update(['status' => 'analyzed']);
+        return back()->withErrors(['error' => $e->getMessage()]);
     }
+
+    return redirect()->route('rewriter.show', $report->id);
+}
 
     public function show(Report $report)
     {

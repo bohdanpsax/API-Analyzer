@@ -45,22 +45,26 @@
         </div>
 
         <div class="actions">
-            <form @submit.prevent="rewrite">
-                <button type="submit" class="btn-primary" :disabled="loading">
-                    <span v-if="loading">⏳ Rewriting with Claude...</span>
-                    <span v-else>✍️ Rewrite Docs with AI</span>
-                </button>
-            </form>
+            <button
+                type="button"
+                class="btn-primary"
+                :disabled="rewriteForm.processing"
+                @click="rewrite"
+            >
+                <span v-if="rewriteForm.processing">⏳ Rewriting with Claude...</span>
+                <span v-else>✍️ Rewrite Docs with AI</span>
+            </button>
         </div>
     </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { useForm } from '@inertiajs/vue3';
 
 const props = defineProps({ report: Object });
-const loading = ref(false);
+
+const rewriteForm = useForm({});
 
 const icons = {
     naming: '🏷️',
@@ -98,9 +102,11 @@ function scoreClass(score) {
 }
 
 function rewrite() {
-    loading.value = true;
-    router.post(`/rewrite/${props.report.id}`, {}, {
-        onFinish: () => { loading.value = false; },
+    console.log('rewrite clicked, id:', props.report.id);
+    rewriteForm.post(`/rewrite/${props.report.id}`, {
+        onSuccess: () => console.log('success'),
+        onError: (e) => console.log('error', e),
+        onFinish: () => console.log('finish'),
     });
 }
 </script>
