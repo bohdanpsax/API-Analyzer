@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Http;
 class AnthropicService
 {
     private ?string $apiKey;
-    private string $model = 'claude-sonnet-4-20250514';
+    private string $model = 'claude-sonnet-4-5';
 
     public function __construct()
     {
@@ -53,10 +53,30 @@ PROMPT;
             ],
         ]);
 
-        $text = $response->json('content.0.text');
-        $clean = preg_replace('/```json|```/', '', $text);
+        if ($response->failed()) {
+            throw new \RuntimeException(
+                'Anthropic API error: ' . $response->status() . ' ' . $response->body()
+            );
+        }
 
-        return json_decode(trim($clean), true);
+        $text = $response->json('content.0.text');
+
+        if (empty($text)) {
+            throw new \RuntimeException(
+                'Empty response from Anthropic API: ' . $response->body()
+            );
+        }
+
+        $clean = preg_replace('/```json\s*|```\s*/', '', $text);
+        $decoded = json_decode(trim($clean), true);
+
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            throw new \RuntimeException(
+                'Failed to parse Anthropic response as JSON: ' . json_last_error_msg() . ' | Raw: ' . substr($clean, 0, 500)
+            );
+        }
+
+        return $decoded;
     }
 
     public function rewrite(string $docsJson, array $scores): string
@@ -95,7 +115,20 @@ PROMPT;
             ],
         ]);
 
+        if ($response->failed()) {
+            throw new \RuntimeException(
+                'Anthropic API error: ' . $response->status() . ' ' . $response->body()
+            );
+        }
+
         $text = $response->json('content.0.text');
-        return preg_replace('/```json|```/', '', $text);
+
+        if (empty($text)) {
+            throw new \RuntimeException(
+                'Empty response from Anthropic API: ' . $response->body()
+            );
+        }
+
+        return preg_replace('/```json\s*|```\s*/', '', $text);
     }
 }
