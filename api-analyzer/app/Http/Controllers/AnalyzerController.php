@@ -29,7 +29,7 @@ class AnalyzerController extends Controller
     ]);
 
     $request->validate([
-        'file' => 'required|file|max:10240',
+        'file' => 'required|file|max:20480',
     ]);
 
     $file     = $request->file('file');

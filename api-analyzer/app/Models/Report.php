@@ -12,6 +12,8 @@ class Report extends Model
         'scores',
         'rewritten_docs',
         'status',
+        'rewrite_progress',
+        'rewrite_status_message',
     ];
 
     protected $casts = [

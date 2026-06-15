@@ -11,3 +11,4 @@ Route::get('/report/{report}', [AnalyzerController::class, 'show'])->name('repor
 Route::post('/rewrite/{report}', [RewriterController::class, 'rewrite'])->name('rewriter.rewrite');
 Route::get('/rewriter/{report}', [RewriterController::class, 'show'])->name('rewriter.show');
 Route::get('/export/{report}', [ExportController::class, 'export'])->name('export');
+Route::get('/rewrite/{report}/progress', [RewriterController::class, 'progress'])->name('rewriter.progress');
